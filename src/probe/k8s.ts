@@ -19,6 +19,7 @@ export interface K8sProbeResult {
 
 const BAD_WAITING = new Set(['CrashLoopBackOff', 'ImagePullBackOff', 'ErrImagePull', 'CreateContainerConfigError']);
 const MIN = 60_000;
+const DAY = 24 * 60 * MIN;
 
 export async function probeK8s(loader: KubectlLoader, cfg: K8sConfig, now: number): Promise<K8sProbeResult> {
   // `secrets` is opt-in — only ever requested when tlsSecrets is on (extra kubectl call, and
@@ -110,6 +111,23 @@ export async function probeK8s(loader: KubectlLoader, cfg: K8sConfig, now: numbe
     const name = p.metadata.name as string;
     const id = `k8s:${ns}/${name}`;
     const statuses: any[] = [...(p.status?.containerStatuses ?? []), ...(p.status?.initContainerStatuses ?? [])];
+    const startTs = Date.parse(p.status?.startTime ?? p.metadata?.creationTimestamp ?? '');
+    const ageMs = Number.isFinite(startTs) ? Math.max(0, now - startTs) : 0; // unknown age → treated as young
+
+    // A pod being deleted is no longer news under its prior state; only a stuck delete is.
+    const deletedAt = Date.parse(p.metadata?.deletionTimestamp ?? '');
+    if (deletedAt) {
+      if (now - deletedAt > 5 * MIN) {
+        findings.push({
+          id,
+          scope: 'k8s',
+          severity: 'warn',
+          title: `Terminating >5min (deleted ${ago(deletedAt, now)} ago — force-delete?)`,
+          hint: `kubectl -n ${ns} describe pod ${name}; then kubectl -n ${ns} delete pod ${name} --grace-period=0 --force`,
+        });
+      }
+      continue;
+    }
 
     const bad = statuses.find((cs) => BAD_WAITING.has(cs.state?.waiting?.reason));
     if (bad) {
@@ -117,7 +135,7 @@ export async function probeK8s(loader: KubectlLoader, cfg: K8sConfig, now: numbe
         id,
         scope: 'k8s',
         severity: 'crit',
-        title: `${bad.state.waiting.reason} (${bad.name}, ${bad.restartCount ?? 0} restarts)`,
+        title: `${bad.state.waiting.reason} (${bad.name}) — ${restartPhrase(bad.restartCount ?? 0, startTs, now)}`,
         hint: `kubectl -n ${ns} logs ${name} -c ${bad.name} --previous | squirt`,
       });
       continue; // one finding per pod — the crit covers it
@@ -135,16 +153,23 @@ export async function probeK8s(loader: KubectlLoader, cfg: K8sConfig, now: numbe
       }
       continue;
     }
+    // Churn = ≥5 restarts on a young pod, or a restart rate ≥ 1/day with a termination in the last hour.
+    // A lifetime count alone reads as urgent for a 20-day-old pod that restarts every few days.
     const churn = statuses.find((cs) => {
+      const count = cs.restartCount ?? 0;
+      if (count < 5) return false;
+      if (ageMs < DAY) return true;
       const fin = Date.parse(cs.lastState?.terminated?.finishedAt ?? '');
-      return (cs.restartCount ?? 0) >= 5 && fin && now - fin < 60 * MIN;
+      const rate = count / Math.max(ageMs / DAY, 1 / 24);
+      return Boolean(fin) && now - fin < 60 * MIN && rate >= 1;
     });
     if (churn) {
+      const fin = Date.parse(churn.lastState?.terminated?.finishedAt ?? '');
       findings.push({
         id,
         scope: 'k8s',
         severity: 'warn',
-        title: `${churn.restartCount} restarts, last ${ago(Date.parse(churn.lastState.terminated.finishedAt), now)} ago`,
+        title: restartPhrase(churn.restartCount, startTs, now) + (fin ? `, last ${ago(fin, now)} ago` : ''),
         hint: `kubectl -n ${ns} logs ${name} -c ${churn.name} --previous | squirt`,
       });
     }
@@ -283,8 +308,6 @@ export async function probeK8s(loader: KubectlLoader, cfg: K8sConfig, now: numbe
   return { findings, stats };
 }
 
-const DAY = 24 * 60 * MIN;
-
 /**
  * `kubernetes.io/tls` secrets → cert-expiry findings. Only `data['tls.crt']` (the public
  * cert) is ever read — `tls.key` is a private key and never touched.
@@ -319,6 +342,15 @@ export function tlsSecretFindings(items: any[], now: number, tlsDaysMin: number)
 }
 
 /** Failed = explicit Failed condition, or failed pods with no eventual success and nothing running. */
+/** "7 restarts over 18d (0.4/d)" — a restart count with pod-age rate context; "(age unknown)" when the pod carries no timestamp. */
+function restartPhrase(count: number, startTs: number, now: number): string {
+  if (!Number.isFinite(startTs)) return `${count} restarts (age unknown)`;
+  const ageMs = Math.max(0, now - startTs);
+  const rate = count / Math.max(ageMs / DAY, 1 / 24);
+  const rateStr = rate >= 10 ? String(Math.round(rate)) : rate.toFixed(1);
+  return `${count} restarts over ${fmtDur(ageMs)} (${rateStr}/d)`;
+}
+
 function jobFailed(job: any): boolean {
   const conds: any[] = job.status?.conditions ?? [];
   if (conds.some((c) => c.type === 'Failed' && c.status === 'True')) return true;

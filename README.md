@@ -18,7 +18,7 @@ next — see `PLAN.md`.
 
 | scope    | source                                        | severity rules |
 |----------|------------------------------------------------|----------------|
-| `k8s`    | `kubectl get deploy/sts/ds/pods -A`             | ready < desired → crit; CrashLoopBackOff etc → crit |
+| `k8s`    | `kubectl get deploy/sts/ds/pods -A`             | ready < desired → crit; CrashLoopBackOff etc → crit; Terminating > 5 min → warn; ≥ 5 restarts on a pod < 24 h old, or restart rate ≥ 1/d with a termination in the last hour → warn (titles read `N restarts over <age> (<rate>/d)`) |
 | `cron`   | `kubectl get cronjobs/jobs -A`                  | missed runs / failed job → crit; suspended → warn |
 | `node`   | `kubectl get nodes`                             | NotReady → crit; \*Pressure → warn |
 | `pvc`    | `kubectl get pvc -A`                            | not Bound → crit |
@@ -61,7 +61,7 @@ Seeded failures (`node dist/index.js --fixtures test/fixtures/broken`):
 ```
 pulse — k3s default 0/1 nodes · 1 workloads · 2 cronjobs · 1ms
 ✗ assistant/assistant-mcp                  k8s    0/1 ready  → kubectl -n assistant get pods -l app=assistant-mcp
-✗ assistant/assistant-mcp-7f9b6c-x2n4      k8s    CrashLoopBackOff (mcp, 7 restarts)  → kubectl -n assistant logs assistant-mcp-7f9b6c-x2n4 -c mcp --previous | squirt
+✗ assistant/assistant-mcp-7f9b6c-x2n4      k8s    CrashLoopBackOff (mcp) — 7 restarts over 6d (1.1/d)  → kubectl -n assistant logs assistant-mcp-7f9b6c-x2n4 -c mcp --previous | squirt
 ✗ commerce/storefront-sync-tracking  cron   no run for 6h (7 */2)  → kubectl -n commerce describe cronjob storefront-sync-tracking
 ✗ assistant/assistant-rss-sync             cron   last job Failed 8min ago  → kubectl -n assistant logs job/assistant-rss-sync-29781590 | squirt
 ✗ node-c                               node   NotReady  → kubectl describe node node-c

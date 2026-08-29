@@ -52,7 +52,7 @@ test('broken → exactly the 6 seeded findings, all crit, hints actionable', asy
     assert.match(f.hint ?? '', hint);
   };
   expect('k8s:assistant/assistant-mcp', '0/1 ready', /^kubectl -n assistant get pods -l app=assistant-mcp$/);
-  expect('k8s:assistant/assistant-mcp-7f9b6c-x2n4', /^CrashLoopBackOff \(mcp, 7 restarts\)$/, /kubectl -n assistant logs .* --previous \| squirt/);
+  expect('k8s:assistant/assistant-mcp-7f9b6c-x2n4', /^CrashLoopBackOff \(mcp\) — 7 restarts over 6d \(1\.1\/d\)$/, /kubectl -n assistant logs .* --previous \| squirt/);
   expect('cron:assistant/assistant-rss-sync', 'last job Failed 8min ago', /kubectl -n assistant logs job\/assistant-rss-sync-29781590 \| squirt/);
   expect('cron:commerce/storefront-sync-tracking', 'no run for 6h (7 */2)', /kubectl -n commerce describe cronjob storefront-sync-tracking/);
   expect('node:node-c', 'NotReady', /kubectl describe node node-c/);
