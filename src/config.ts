@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { Budgets, Config, K8sConfig, SiteConfig } from './types.js';
+import type { Budgets, Config, HostConfig, K8sConfig, SiteConfig } from './types.js';
 
 export const DEFAULT_BUDGETS: Budgets = { siteTimeoutMs: 8000, kubectlTimeoutS: 8, sshTimeoutS: 8, concurrency: 8 };
 const DEFAULT_IGNORE_NS = ['kube-system', 'kube-public', 'kube-node-lease'];
@@ -96,7 +96,9 @@ function normalize(json: any, p: string): Config {
   }
 
   if (Array.isArray(json.hosts)) {
-    cfg.hosts = json.hosts.filter((h: any) => h && typeof h.name === 'string' && typeof h.ssh === 'string');
+    cfg.hosts = json.hosts
+      .filter((h: any) => h && typeof h.name === 'string' && typeof h.ssh === 'string')
+      .map((h: any): HostConfig => ({ name: h.name, ssh: h.ssh, checks: strArray(h.checks), containers: strArray(h.containers) }));
   }
 
   return cfg;

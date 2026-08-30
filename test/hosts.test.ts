@@ -100,3 +100,36 @@ test('evaluateHost: checks limits which sections run', () => {
   );
   assert.equal(findings[0].title, 'reachable');
 });
+
+// --- plans/2026-08-30-feedback-round.md — hosts[].containers (expected compose services) ---
+
+test('evaluateHost: containers listed → ok finding per running container, crit for a missing one', () => {
+  const stdout = [DF_OK, UPTIME, DOCKER_OK].join('\n---\n');
+  const findings = evaluateHost(host({ containers: ['storefront', 'cloudflared', 'worker'] }), { stdout });
+  const store = findings.find((f) => f.id === 'host:prod-host/storefront');
+  const worker = findings.find((f) => f.id === 'host:prod-host/worker');
+  assert.equal(store!.severity, 'ok');
+  assert.equal(store!.title, 'running — Up 3 days');
+  assert.equal(findings.find((f) => f.id === 'host:prod-host/cloudflared')!.severity, 'ok');
+  assert.equal(worker!.severity, 'crit');
+  assert.equal(worker!.title, 'missing — not in docker ps');
+  assert.match(worker!.hint!, /docker ps -a --filter name=worker/);
+});
+
+test('evaluateHost: listed container that is restarting → one crit finding, no duplicate ok', () => {
+  const stdout = [DF_OK, UPTIME, DOCKER_BAD].join('\n---\n');
+  const findings = evaluateHost(host({ containers: ['worker', 'storefront'] }), { stdout });
+  const workers = findings.filter((f) => f.id === 'host:prod-host/worker');
+  assert.equal(workers.length, 1);
+  assert.equal(workers[0].severity, 'crit');
+  assert.equal(workers[0].title, 'restarting — Restarting (1) 5 seconds ago');
+  assert.equal(findings.find((f) => f.id === 'host:prod-host/storefront')!.severity, 'ok');
+});
+
+test('evaluateHost: containers without the docker check → ignored; ssh failure → still one unreachable finding', () => {
+  const noDocker = evaluateHost(host({ checks: ['df'], containers: ['storefront'] }), { stdout: DF_OK });
+  assert.equal(noDocker.find((f) => f.id === 'host:prod-host/storefront'), undefined);
+  const down = evaluateHost(host({ containers: ['storefront'] }), { error: 'Connection timed out' });
+  assert.equal(down.length, 1);
+  assert.equal(down[0].title, 'unreachable — Connection timed out');
+});

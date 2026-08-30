@@ -76,7 +76,9 @@ export function evaluateHost(host: HostConfig, r: HostResult): Finding[] {
   }
 
   if (byCheck.has('docker')) {
-    for (const c of parseDocker(byCheck.get('docker')!)) {
+    const containers = parseDocker(byCheck.get('docker')!);
+    const expected = new Set(host.containers ?? []);
+    for (const c of containers) {
       const state = (c.State ?? '').toLowerCase();
       const status = c.Status ?? '';
       if (state !== 'running' || /restarting|unhealthy/i.test(status)) {
@@ -87,7 +89,20 @@ export function evaluateHost(host: HostConfig, r: HostResult): Finding[] {
           title: `${c.State} — ${status}`,
           hint: `ssh ${host.ssh} docker logs ${c.Names} --tail 50`,
         });
+      } else if (expected.has(c.Names)) {
+        findings.push({ id: `host:${host.name}/${c.Names}`, scope: 'host', severity: 'ok', title: `${c.State} — ${status}` });
       }
+    }
+    const seen = new Set(containers.map((c) => c.Names));
+    for (const name of expected) {
+      if (seen.has(name)) continue;
+      findings.push({
+        id: `host:${host.name}/${name}`,
+        scope: 'host',
+        severity: 'crit',
+        title: 'missing — not in docker ps',
+        hint: `ssh ${host.ssh} docker ps -a --filter name=${name}`,
+      });
     }
   }
 

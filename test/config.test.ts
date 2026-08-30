@@ -72,4 +72,24 @@ test('examples/config.json parses clean', () => {
   assert.equal(cfg.sites.length, 13);
   assert.equal(cfg.k8s?.cronjobs.override['assistant/assistant-rentals-classify']?.suspendedOk, true);
   assert.equal(cfg.hosts.length, 1);
+  assert.deepEqual(cfg.hosts[0].containers, ['storefront', 'cloudflared']);
+});
+
+// --- plans/2026-08-30-feedback-round.md — hosts[].containers normalization ---
+
+test('hosts[].containers: string array kept, anything else dropped', () => {
+  const p = write(
+    'hosts-containers.json',
+    JSON.stringify({
+      hosts: [
+        { name: 'a', ssh: 'a', containers: ['app-1', 'db-1'] },
+        { name: 'b', ssh: 'b', containers: 'app-1' },
+        { name: 'c', ssh: 'c' },
+      ],
+    }),
+  );
+  const cfg = loadConfig(p);
+  assert.deepEqual(cfg.hosts[0].containers, ['app-1', 'db-1']);
+  assert.equal(cfg.hosts[1].containers, undefined);
+  assert.equal(cfg.hosts[2].containers, undefined);
 });

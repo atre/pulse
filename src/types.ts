@@ -102,6 +102,8 @@ export interface HostConfig {
   name: string;
   ssh: string;
   checks?: string[];
+  /** `docker ps` Names that must be present and running — missing → crit, running → ok finding. Needs `docker` in `checks`. */
+  containers?: string[];
 }
 
 export interface Budgets {

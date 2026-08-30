@@ -25,7 +25,7 @@ next — see `PLAN.md`.
 | `tls`    | `kubectl get secrets -A --field-selector type=kubernetes.io/tls` (opt-in `k8s.tlsSecrets`) | expired or < 3d → crit; < `tlsDaysMin` → warn |
 | `site`   | `fetch` + `node:tls`                            | status/marker mismatch → crit; TLS < 3d → crit, < `tlsDaysMin` → warn |
 | `disk`   | Prometheus `node_filesystem_*_bytes`, `up`      | usedPct ≥ `critPct` → crit, ≥ `warnPct` → warn; node-exporter down → warn |
-| `host`   | `ssh … 'df -P; uptime; docker ps'`              | same disk thresholds; docker container not running/unhealthy → crit; ssh unreachable → warn (optional) |
+| `host`   | `ssh … 'df -P; uptime; docker ps'`              | same disk thresholds; docker container not running/unhealthy → crit; `containers` listed in config: missing → crit, running → counted green (needs `docker` in `checks`); ssh unreachable → warn (optional) |
 
 ## Usage
 

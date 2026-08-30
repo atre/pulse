@@ -35,7 +35,7 @@
     "warnPctDefault": 85
   },
   "hosts": [
-    { "name": "prod-host", "ssh": "root@203.0.113.10", "checks": ["df", "docker", "uptime"] }
+    { "name": "prod-host", "ssh": "root@203.0.113.10", "checks": ["df", "docker", "uptime"], "containers": ["storefront", "cloudflared"] }
   ],
   "budgets": { "siteTimeoutMs": 8000, "kubectlTimeoutS": 8, "sshTimeoutS": 8, "concurrency": 8 }
 }
