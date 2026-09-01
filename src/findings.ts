@@ -20,6 +20,8 @@ const SCOPE_ORDER: Record<Scope, number> = {
   gate: 9,
   visual: 10,
   log: 11,
+  tok: 12,
+  repo: 13,
 };
 
 /** crit → warn → ok, then by scope, then id. Stable input untouched. */

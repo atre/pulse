@@ -15,7 +15,10 @@ export type Scope =
   // reserved for other fleet tools writing into the same Finding shape (see README "Finding schema")
   | 'gate'
   | 'visual'
-  | 'log';
+  | 'log'
+  // registered 2026-09-01, when tally/brief converged on the contract
+  | 'tok'
+  | 'repo';
 export type Severity = 'crit' | 'warn' | 'ok';
 
 export interface Finding {
