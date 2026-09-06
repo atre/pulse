@@ -8,9 +8,11 @@ import { fixtureKubectl, realKubectl } from './probe/kubectl.js';
 import { evaluateDisks, parsePromResponse, probeProm, type PromSample } from './probe/prom.js';
 import { evaluateSite, probeSites } from './probe/sites.js';
 import { renderJson, renderMd, renderText, type RenderMeta } from './render.js';
+import { filterBySeverity } from './findings.js';
+import { defaultVocabPath, loadVocab, redactString, unknownNames, type Vocab } from './redact.js';
 import { applySince, defaultBase, diffFindings, readSnap, writeLastBrief, writeSnap } from './snap.js';
 import { pkgVersion } from './util.js';
-import type { Config, Finding, SiteResult } from './types.js';
+import type { Config, Finding, Severity, SiteResult } from './types.js';
 
 const HELP = `pulse — runtime radar (k3s · cronjobs · nodes · sites · TLS · disks)
 
@@ -24,6 +26,10 @@ usage
   pulse --fixtures <dir>      run every probe from recorded JSON (no network/kubectl)
   pulse --config <file>       default ~/.config/pulse/config.json (see examples/config.json)
   pulse --context <ctx>       kubectl context override
+  --problems            only warn+crit findings (header keeps the full count)
+  --severity <lvl>      only findings at or above crit|warn|ok
+  --redact              rewrite output through ~/.config/fleet/redact.json (fails closed)
+  --redact-config <p>   vocab path (also PULSE_REDACT)
   pulse snap [name]           save current findings as $PULSE_HOME/snaps/<name>.json (default "last")
   pulse diff [name]           live run vs. a saved snap: new / resolved / changed
   pulse init --claude [--global] [--print]   wire the SessionStart hook (pulse --brief)
@@ -46,10 +52,14 @@ interface Args {
   subArg?: string;
   global: boolean;
   print: boolean;
+  severity?: Severity;
+  redact: boolean;
+  redactConfig?: string;
 }
 
 export function parseArgs(argv: string[]): Args | { exit: number; out: string } {
-  const a: Args = { brief: false, json: false, md: false, all: false, global: false, print: false };
+  const a: Args = { brief: false, json: false, md: false, all: false, global: false, print: false, redact: false };
+  const usage = (): { exit: number; out: string } => ({ exit: 2, out: `use one of --problems / --severity\n\n${HELP}` });
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const next = (): string => {
@@ -70,6 +80,16 @@ export function parseArgs(argv: string[]): Args | { exit: number; out: string } 
     else if (arg === '--global') a.global = true;
     else if (arg === '--print') a.print = true;
     else if (arg === '--claude') continue; // pulse init --claude — marker flag, no-op
+    else if (arg === '--problems') {
+      if (a.severity) return usage();
+      a.severity = 'warn';
+    } else if (arg === '--severity') {
+      if (a.severity) return usage();
+      const v = next();
+      if (v !== 'crit' && v !== 'warn' && v !== 'ok') return { exit: 2, out: `--severity must be crit, warn or ok\n\n${HELP}` };
+      a.severity = v;
+    } else if (arg === '--redact') a.redact = true;
+    else if (arg === '--redact-config') a.redactConfig = next();
     else if (!arg.startsWith('-') && !a.subcommand) a.subcommand = arg;
     else if (!arg.startsWith('-') && a.subcommand && !a.subArg) a.subArg = arg;
     else return { exit: 2, out: `unknown flag ${arg}\n\n${HELP}` };
@@ -82,13 +102,26 @@ export async function main(argv: string[]): Promise<number> {
   try {
     const parsed = parseArgs(argv);
     if ('exit' in parsed) {
-      console.log(parsed.out);
+      if (parsed.exit === 0) console.log(parsed.out);
+      else console.error(parsed.out);
       return parsed.exit;
     }
     args = parsed;
   } catch (e) {
     console.error((e as Error).message);
     return 2;
+  }
+
+  let vocab: Vocab | undefined;
+  let vocabPath = '';
+  if (args.redact) {
+    vocabPath = args.redactConfig ?? defaultVocabPath();
+    try {
+      vocab = loadVocab(vocabPath);
+    } catch (e) {
+      console.error(`pulse: ${e instanceof Error ? e.message : String(e)}`);
+      return 2;
+    }
   }
 
   if (args.subcommand === 'init') return cmdInit({ global: args.global, print: args.print });
@@ -98,7 +131,7 @@ export async function main(argv: string[]): Promise<number> {
     return 2;
   }
 
-  let gathered: { findings: Finding[]; meta: RenderMeta };
+  let gathered: { findings: Finding[]; meta: RenderMeta; config: Config };
   try {
     gathered = await gather(args);
   } catch (e) {
@@ -106,7 +139,7 @@ export async function main(argv: string[]): Promise<number> {
     return 2;
   }
   let { findings } = gathered;
-  const { meta } = gathered;
+  const { meta, config } = gathered;
 
   // fixture runs never touch state.json — `since` is wall-clock and would only smear fixture ids into
   // real state — and only write `last` when PULSE_HOME points somewhere explicit: a fixture last.json
@@ -137,21 +170,38 @@ export async function main(argv: string[]): Promise<number> {
     return d.added.some((f) => f.severity === 'crit') || d.changed.some((c) => c.to === 'crit') ? 1 : 0;
   }
 
-  const shown = args.only ? findings.filter((f) => f.scope === args.only || f.id.includes(args.only!)) : findings;
-  if (args.brief && (!args.fixtures || process.env.PULSE_HOME)) writeLastBrief(meta.ts, meta.elapsedMs, shown, defaultBase());
-
-  if (args.json) console.log(renderJson(shown, meta));
-  else if (args.md) console.log(renderMd(shown, meta));
-  else {
-    const txt = renderText(shown, meta, { brief: args.brief, all: args.all, tokens: args.tokens });
-    if (txt) console.log(txt);
+  if (vocab) {
+    const unknown = unknownNames(config, vocab);
+    if (unknown.length) {
+      findings.push({
+        id: 'probe:redact',
+        scope: 'probe',
+        severity: 'warn',
+        title: `${unknown.length} config-derived name(s) have no redact entry — output is not safe to share`,
+        hint: `add them to ${vocabPath} (names/domains/addrs) or keep[]; names are on stderr`,
+      });
+      console.error(`pulse --redact: no vocab entry for: ${unknown.join(', ')}`);
+    }
   }
 
-  return shown.some((f) => f.severity === 'crit') ? 1 : 0;
+  const onlyFiltered = args.only ? findings.filter((f) => f.scope === args.only || f.id.includes(args.only!)) : findings;
+  const shown = args.severity ? filterBySeverity(onlyFiltered, args.severity) : onlyFiltered;
+  if (args.severity) meta.filter = { severity: args.severity, shown: shown.length, total: findings.length };
+  if (args.brief && (!args.fixtures || process.env.PULSE_HOME)) writeLastBrief(meta.ts, meta.elapsedMs, shown, defaultBase());
+
+  let out = args.json
+    ? renderJson(shown, meta, findings)
+    : args.md
+      ? renderMd(shown, meta)
+      : renderText(shown, meta, { brief: args.brief, all: args.all, tokens: args.tokens });
+  if (vocab) out = redactString(out, vocab);
+  if (out) console.log(out);
+
+  return findings.some((f) => f.severity === 'crit') ? 1 : 0;
 }
 
 /** Runs every configured probe (real, or from --fixtures) and returns raw findings + render metadata. */
-async function gather(args: Args): Promise<{ findings: Finding[]; meta: RenderMeta }> {
+async function gather(args: Args): Promise<{ findings: Finding[]; meta: RenderMeta; config: Config }> {
   const cfg: Config = loadConfig(args.config ?? fixtureConfigPath(args.fixtures));
   // fixture runs must be able to probe even with no config anywhere
   if (args.fixtures && !cfg.k8s) cfg.k8s = defaultK8sConfig();
@@ -243,7 +293,7 @@ async function gather(args: Args): Promise<{ findings: Finding[]; meta: RenderMe
     diskCount,
     hostCount,
   };
-  return { findings, meta };
+  return { findings, meta, config: cfg };
 }
 
 function fixtureConfigPath(fixtures?: string): string | undefined {

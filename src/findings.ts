@@ -57,3 +57,8 @@ export function summarize(findings: Finding[]): Summary {
   }
   return s;
 }
+
+/** Findings at or above `min` (crit ⊂ warn ⊂ ok), input order preserved. */
+export function filterBySeverity(findings: Finding[], min: Severity): Finding[] {
+  return findings.filter((f) => SEV_ORDER[f.severity] <= SEV_ORDER[min]);
+}

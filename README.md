@@ -39,6 +39,10 @@ pulse --tokens N            # hard output budget
 pulse --fixtures <dir>      # replace every probe with recorded JSON (tests, demos)
 pulse --config <file>       # default ~/.config/pulse/config.json (see examples/config.json)
 pulse --context <ctx>       # kubectl context override
+pulse --problems            # only warn+crit findings (header keeps the full count)
+pulse --severity crit       # only findings at or above crit|warn|ok
+pulse --redact              # rewrite output through ~/.config/fleet/redact.json (fails closed)
+pulse --redact-config <path> # vocab path (also PULSE_REDACT)
 pulse snap [name]           # save current findings as ~/.pulse/snaps/<name>.json (default "last")
 pulse diff [name]           # live run vs. a saved snap: new / resolved / changed
 pulse init --claude [--global] [--print]   # wire the SessionStart hook (pulse --brief)
@@ -47,6 +51,13 @@ pulse init --claude [--global] [--print]   # wire the SessionStart hook (pulse -
 Every plain run writes `$PULSE_HOME/snaps/last.json` (`{ts, findings}` — what `brief` joins on) and tracks first-seen in
 `$PULSE_HOME/state.json`. `PULSE_HOME` defaults to `~/.pulse`. Fixture runs never touch the real dir: they write `last.json` only when `PULSE_HOME` is set explicitly
 (`export PULSE_HOME=$(mktemp -d); pulse --fixtures test/fixtures/broken`) — a fixture snapshot in `~/.pulse` would feed `brief` a false `runtime ✗`.
+
+### Redaction
+
+`--redact` rewrites the digest through a vocab file (`~/.config/fleet/redact.json`, or `PULSE_REDACT` / `--redact-config`)
+whose LEFT column is the real private vocabulary — never commit that file, keep it in the global gitignore. `examples/redact.json`
+is a fake vocab showing the shape; the run fails closed when the file is missing or empty. Uncovered config names produce a
+`probe:redact` warn (count on stdout, names on stderr). A vocab key that equals a JSON key is a vocab bug.
 
 Real output against the home cluster + fleet (`node dist/index.js`):
 

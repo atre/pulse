@@ -1,0 +1,14 @@
+{
+  "names": {
+    "acme": "svc-a",
+    "commerce": "svc-b"
+  },
+  "domains": {
+    "shop.example": "site-1.example"
+  },
+  "addrs": {
+    "203.0.113.10": "192.0.2.10"
+  },
+  "identity": ["Jane Doe", "jane@mail.example", "/Users/u"],
+  "keep": ["default", "kube-system", "kube-public", "kube-node-lease", "monitoring"]
+}

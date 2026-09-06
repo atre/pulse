@@ -1,5 +1,5 @@
 import { sortFindings, summarize } from './findings.js';
-import type { Finding } from './types.js';
+import type { Finding, Severity } from './types.js';
 import type { K8sStats } from './probe/k8s.js';
 import { ago } from './util.js';
 
@@ -15,6 +15,7 @@ export interface RenderMeta {
   siteCount?: number;
   diskCount?: number;
   hostCount?: number;
+  filter?: { severity: Severity; shown: number; total: number };
 }
 
 export interface RenderOpts {
@@ -79,6 +80,7 @@ function header(meta: RenderMeta): string {
   if (meta.sections.sites) parts.push(`${meta.siteCount ?? 0} sites`);
   if (meta.sections.disks) parts.push(`${meta.diskCount ?? 0} disks`);
   if (meta.sections.hosts) parts.push(`${meta.hostCount ?? 0} hosts`);
+  if (meta.filter) parts.push(`${meta.filter.shown}/${meta.filter.total} shown (≥ ${meta.filter.severity})`);
   parts.push(`${meta.elapsedMs}ms`);
   return `${parts[0]} ${parts.slice(1).join(' · ')}`;
 }
@@ -174,10 +176,17 @@ function budget(lines: string[], tokens?: number): string {
   return lines.join('\n');
 }
 
-export function renderJson(findings: Finding[], meta: RenderMeta): string {
+export function renderJson(findings: Finding[], meta: RenderMeta, all: Finding[] = findings): string {
   const sorted = sortFindings(findings);
   return JSON.stringify(
-    { ts: meta.ts, config: meta.configPath, elapsedMs: meta.elapsedMs, findings: sorted, summary: summarize(sorted) },
+    {
+      ts: meta.ts,
+      config: meta.configPath,
+      elapsedMs: meta.elapsedMs,
+      findings: sorted,
+      summary: summarize(sortFindings(all)),
+      ...(meta.filter ? { filter: meta.filter } : {}),
+    },
     null,
     2,
   );
