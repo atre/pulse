@@ -1,6 +1,6 @@
 ---
 name: pulse
-description: Runtime radar via the globally installed `pulse` CLI — k3s workloads/cronjobs/nodes, prod sites + TLS, disks, hosts. TRIGGER on "is everything up", "what's broken / down", "check the cluster / prod / sites", after a deploy, before touching infra, or when a hub session starts and the pulse hook shows red. SKIP for repo state (brief), tokens (tally), logs content (squirt — use it *after* pulse points at a failing job).
+description: Runtime radar via the globally installed `pulse` CLI — k3s workloads/cronjobs/nodes, prod sites + TLS, disks, hosts. TRIGGER on "is everything up", "how is the cluster doing", "is anything crashlooping", "what's broken / down", "check the cluster / prod / sites", after a deploy, before touching infra, or when a hub session starts and the pulse hook shows red. SKIP for repo state (brief), tokens (tally), logs content (squirt — use it *after* pulse points at a failing job).
 ---
 
 # pulse — is it running
