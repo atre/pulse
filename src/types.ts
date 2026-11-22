@@ -75,7 +75,7 @@ export interface CronOverride {
 export interface K8sConfig {
   context?: string;
   ignoreNamespaces: string[];
-  /** `<ns>/<name>` workloads where desired == 0 is intended. */
+  /** `<ns>/<name>` workloads where desired == 0 is intended; `<ns>/*` covers a whole namespace. */
   scaledToZeroOk: string[];
   cronjobs: {
     maxMissedRuns: number;

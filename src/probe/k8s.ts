@@ -73,15 +73,15 @@ export async function probeK8s(loader: KubectlLoader, cfg: K8sConfig, now: numbe
       const desired: number = kind === 'daemonsets' ? (w.status?.desiredNumberScheduled ?? 0) : (w.spec?.replicas ?? 0);
       const ready: number = kind === 'daemonsets' ? (w.status?.numberReady ?? 0) : (w.status?.readyReplicas ?? 0);
       if (desired === 0) {
-        if (cfg.scaledToZeroOk.includes(key)) {
+        if (cfg.scaledToZeroOk.includes(key) || cfg.scaledToZeroOk.includes(`${ns}/*`)) {
           findings.push({ id, scope: 'k8s', severity: 'ok', title: 'scaled to 0 (intended)' });
         } else {
           findings.push({
             id,
             scope: 'k8s',
             severity: 'warn',
-            title: 'scaled to 0 (add to scaledToZeroOk if intended)',
-            hint: `kubectl -n ${ns} scale ${short}/${name} --replicas=1`,
+            title: 'scaled to 0',
+            hint: `add "${key}" to config k8s.scaledToZeroOk if intended · else kubectl -n ${ns} scale ${short}/${name} --replicas=1`,
           });
         }
       } else if (ready < desired) {
@@ -204,7 +204,7 @@ export async function probeK8s(loader: KubectlLoader, cfg: K8sConfig, now: numbe
           scope: 'cron',
           severity: 'warn',
           title: 'suspended',
-          hint: `add "${key}": {"suspendedOk": true} to config cronjobs.override if intended`,
+          hint: `add "${key}": {"suspendedOk": true} to config k8s.cronjobs.override if intended`,
         });
       continue;
     }
