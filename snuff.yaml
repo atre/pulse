@@ -15,3 +15,10 @@ gates:
     run: gitleaks git . --no-banner --redact
     paths: ['**']
     requires: [gitleaks]
+  # Tests removed or skip-marked in the working tree vs HEAD — the one thing
+  # `test` cannot report (it stays green when the failing test is simply gone).
+  # Strict on purpose: a red here is a human call at Stop time, not a silent edit.
+  - name: test-drift
+    run: snuff drift
+    paths: ['**']
+    timeout: 30
