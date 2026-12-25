@@ -4,6 +4,8 @@ import { defaultK8sConfig, loadConfig } from './config.js';
 import { cmdInit } from './init.js';
 import { probeK8s, type K8sStats } from './probe/k8s.js';
 import { evaluateHost, probeHosts, type HostResult } from './probe/hosts.js';
+import { evaluateArtifact, probeArtifacts, type ArtifactRaw } from './probe/artifacts.js';
+import { evaluateDomains, parseWhois, probeDomains, siteDomains, type WhoisEntry } from './probe/domains.js';
 import { fixtureKubectl, realKubectl } from './probe/kubectl.js';
 import { evaluateDisks, parsePromResponse, probeProm, type PromSample } from './probe/prom.js';
 import { evaluateSite, probeSites } from './probe/sites.js';
@@ -14,14 +16,14 @@ import { applySince, defaultBase, diffFindings, readSnap, writeLastBrief, writeS
 import { pkgVersion } from './util.js';
 import type { Config, Finding, Severity, SiteResult } from './types.js';
 
-const HELP = `pulse — runtime radar (k3s · cronjobs · nodes · sites · TLS · disks)
+const HELP = `pulse — runtime radar (k3s · cronjobs · nodes · sites · TLS · disks · backups · domains)
 
 usage
   pulse                       one digest: red first, then warnings, green folded
   pulse --brief               hook mode: red/warn only (≤ 12 lines) or one green summary line, exit 1 when red
   pulse --json | --md         machine / markdown output
   pulse --all                 also list green items individually
-  pulse --only <scope|substr> filter findings (k8s, cron, node, pvc, site, or id substring)
+  pulse --only <scope|substr> filter findings (k8s, cron, node, pvc, site, artifact, domain, or id substring)
   pulse --tokens N            hard output budget (trims warns first, never a crit)
   pulse --fixtures <dir>      run every probe from recorded JSON (no network/kubectl)
   pulse --config <file>       default ~/.config/pulse/config.json (see examples/config.json)
@@ -279,6 +281,45 @@ async function gather(args: Args): Promise<{ findings: Finding[]; meta: RenderMe
     jobs.push(probeHosts(cfg.hosts, cfg.budgets).then((f) => void findings.push(...f)));
   }
 
+  let artifactCount = 0;
+  if (args.fixtures) {
+    const p = join(args.fixtures, 'artifacts.json');
+    if (existsSync(p) && cfg.artifacts.length) {
+      const recorded: Record<string, ArtifactRaw> = JSON.parse(readFileSync(p, 'utf8'));
+      for (const a of cfg.artifacts) {
+        const r = recorded[a.name];
+        if (r) {
+          artifactCount++;
+          findings.push(...evaluateArtifact(a, r, now));
+        }
+      }
+    }
+  } else if (cfg.artifacts.length) {
+    artifactCount = cfg.artifacts.length;
+    jobs.push(probeArtifacts(cfg.artifacts, cfg.budgets, now).then((f) => void findings.push(...f)));
+  }
+
+  let domainCount = 0;
+  if (args.fixtures) {
+    // recorded peep output only — fixture mode never spawns peep or touches the whois cache
+    const p = join(args.fixtures, 'whois.json');
+    if (existsSync(p) && cfg.domains.enabled !== false) {
+      const recorded: Record<string, unknown> = JSON.parse(readFileSync(p, 'utf8'));
+      const entries = siteDomains(cfg.sites)
+        .filter((d) => d in recorded)
+        .map((d): [string, WhoisEntry] => [d, parseWhois(JSON.stringify(recorded[d]), now)]);
+      domainCount = entries.length;
+      findings.push(...evaluateDomains(entries, cfg.domains, now));
+    }
+  } else if (cfg.sites.length && cfg.domains.enabled !== false) {
+    jobs.push(
+      probeDomains(cfg.sites, cfg.domains, cfg.budgets, now, { cacheDir: join(defaultBase(), 'whois') }).then((r) => {
+        domainCount = r.count;
+        findings.push(...r.findings);
+      }),
+    );
+  }
+
   await Promise.all(jobs);
 
   const meta: RenderMeta = {
@@ -287,11 +328,20 @@ async function gather(args: Args): Promise<{ findings: Finding[]; meta: RenderMe
     configPath: cfg.path,
     triedPath: cfg.triedPath,
     ctx: cfg.k8s?.context,
-    sections: { k8s: Boolean(cfg.k8s), sites: siteCount > 0, disks: diskCount > 0, hosts: hostCount > 0 },
+    sections: {
+      k8s: Boolean(cfg.k8s),
+      sites: siteCount > 0,
+      disks: diskCount > 0,
+      hosts: hostCount > 0,
+      artifacts: artifactCount > 0,
+      domains: domainCount > 0,
+    },
     stats,
     siteCount,
     diskCount,
     hostCount,
+    artifactCount,
+    domainCount,
   };
   return { findings, meta, config: cfg };
 }

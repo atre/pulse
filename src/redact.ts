@@ -99,6 +99,13 @@ export function configNames(c: Config): string[] {
     for (const entry of c.k8s.scaledToZeroOk ?? []) push(entry.split('/')[0]);
   }
   for (const d of c.prometheus?.disks ?? []) push(d.instance);
+  for (const a of c.artifacts ?? []) {
+    push(a.name);
+    push(a.host);
+    push(a.path);
+    push(a.bucket);
+    push(a.prefix);
+  }
   return [...new Set(names.filter((n) => n !== ''))];
 }
 

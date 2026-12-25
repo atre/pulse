@@ -1,11 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { Budgets, Config, HostConfig, K8sConfig, SiteConfig } from './types.js';
+import type { ArtifactConfig, Budgets, Config, DomainsConfig, HostConfig, K8sConfig, SiteConfig } from './types.js';
 
 export const DEFAULT_BUDGETS: Budgets = { siteTimeoutMs: 8000, kubectlTimeoutS: 8, sshTimeoutS: 8, concurrency: 8 };
 const DEFAULT_IGNORE_NS = ['kube-system', 'kube-public', 'kube-node-lease'];
 export const DEFAULT_TLS_DAYS_MIN = 14;
+export const DEFAULT_DOMAINS: DomainsConfig = { expiryDaysWarn: 30, expiryDaysCrit: 7 };
+/** ssh artifact paths/hosts end up in a remote shell line — only plain path/glob characters are accepted. */
+const SAFE_PATH_RE = /^[A-Za-z0-9_.\/*?@%+=:,-]+$/;
+const SAFE_HOST_RE = /^[A-Za-z0-9_][A-Za-z0-9_.@:-]*$/;
 
 export function defaultConfigPath(): string {
   return process.env.PULSE_CONFIG || join(homedir(), '.config', 'pulse', 'config.json');
@@ -33,7 +37,7 @@ export function loadConfig(path?: string): Config {
   try {
     raw = readFileSync(p, 'utf8');
   } catch {
-    return { path: null, triedPath: p, sites: [], hosts: [], budgets: { ...DEFAULT_BUDGETS } };
+    return { path: null, triedPath: p, sites: [], hosts: [], artifacts: [], domains: { ...DEFAULT_DOMAINS }, budgets: { ...DEFAULT_BUDGETS } };
   }
   let json: Record<string, unknown>;
   try {
@@ -50,6 +54,8 @@ function normalize(json: any, p: string): Config {
     path: p,
     sites: [],
     hosts: [],
+    artifacts: [],
+    domains: { ...DEFAULT_DOMAINS },
     budgets: { ...DEFAULT_BUDGETS, ...pickNumbers(json.budgets, Object.keys(DEFAULT_BUDGETS)) },
   };
 
@@ -99,6 +105,43 @@ function normalize(json: any, p: string): Config {
     cfg.hosts = json.hosts
       .filter((h: any) => h && typeof h.name === 'string' && typeof h.ssh === 'string')
       .map((h: any): HostConfig => ({ name: h.name, ssh: h.ssh, checks: strArray(h.checks), containers: strArray(h.containers) }));
+  }
+
+  if (Array.isArray(json.artifacts)) {
+    cfg.artifacts = json.artifacts.map((a: any, i: number): ArtifactConfig => {
+      const at = `config ${p}: artifacts[${i}]`;
+      if (!a || typeof a.name !== 'string' || !a.name) throw new Error(`${at}.name missing`);
+      if (a.kind !== 'ssh' && a.kind !== 's3' && a.kind !== 'local') throw new Error(`${at}.kind must be ssh, s3 or local`);
+      if (typeof a.maxAgeH !== 'number' || !(a.maxAgeH > 0)) throw new Error(`${at}.maxAgeH must be a positive number`);
+      if (a.kind === 's3') {
+        if (typeof a.bucket !== 'string' || !a.bucket) throw new Error(`${at}.bucket missing (kind s3)`);
+      } else if (typeof a.path !== 'string' || !a.path) {
+        throw new Error(`${at}.path missing (kind ${a.kind})`);
+      }
+      if (a.kind === 'ssh') {
+        if (typeof a.host !== 'string' || !SAFE_HOST_RE.test(a.host)) throw new Error(`${at}.host missing or not a plain ssh target`);
+        if (!SAFE_PATH_RE.test(a.path)) throw new Error(`${at}.path may only contain path and glob characters (kind ssh)`);
+      }
+      return {
+        name: a.name,
+        kind: a.kind,
+        host: typeof a.host === 'string' ? a.host : undefined,
+        path: typeof a.path === 'string' ? a.path : undefined,
+        bucket: typeof a.bucket === 'string' ? a.bucket : undefined,
+        prefix: typeof a.prefix === 'string' ? a.prefix : undefined,
+        maxAgeH: a.maxAgeH,
+        minBytes: typeof a.minBytes === 'number' ? a.minBytes : 1,
+      };
+    });
+  }
+
+  if (json.domains && typeof json.domains === 'object') {
+    const d = json.domains;
+    cfg.domains = {
+      enabled: typeof d.enabled === 'boolean' ? d.enabled : undefined,
+      expiryDaysWarn: typeof d.expiryDaysWarn === 'number' ? d.expiryDaysWarn : DEFAULT_DOMAINS.expiryDaysWarn,
+      expiryDaysCrit: typeof d.expiryDaysCrit === 'number' ? d.expiryDaysCrit : DEFAULT_DOMAINS.expiryDaysCrit,
+    };
   }
 
   return cfg;

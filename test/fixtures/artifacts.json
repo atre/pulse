@@ -1,0 +1,27 @@
+{
+  "$comment": "recorded lister output per case: ssh = `ls -lt --time-style=+%s <path> | head`, s3/local = newest object as JSON. Clock: 2026-08-16T15:55:21Z",
+  "ssh-fresh": {
+    "stdout": "-rw-r--r-- 1 root root  17731857 1786848921 /backups/pg/appdb-20260816-0247.dump\n-rw-r--r-- 1 root root  17698112 1786762521 /backups/pg/appdb-20260815-0247.dump\n"
+  },
+  "ssh-stale": {
+    "stdout": "-rw-r--r-- 1 root root  17731857 1786636521 /backups/pg/appdb-20260813-0247.dump\n-rw-r--r-- 1 root root  17698112 1786550121 /backups/pg/appdb-20260812-0247.dump\n"
+  },
+  "ssh-empty-file": {
+    "stdout": "-rw-r--r-- 1 root root         0 1786848921 /backups/pg/appdb-20260816-0247.dump\n-rw-r--r-- 1 root root  17698112 1786762521 /backups/pg/appdb-20260815-0247.dump\n"
+  },
+  "ssh-dir-listing": {
+    "stdout": "total 34600\ndrwxr-xr-x 2 root root      4096 1786892121 old\n-rw-r--r-- 1 root root  17731857 1786848921 appdb-20260816-0247.dump\n"
+  },
+  "ssh-nothing": {
+    "stdout": ""
+  },
+  "ssh-unreachable": {
+    "error": "ssh: connect to host 203.0.113.10 port 22: Operation timed out"
+  },
+  "s3-fresh": {
+    "stdout": "{\n    \"Key\": \"pg/appdb-20260816-0247.dump\",\n    \"LastModified\": \"2026-08-16T02:47:31+00:00\",\n    \"Size\": 17731857,\n    \"StorageClass\": \"STANDARD\"\n}"
+  },
+  "s3-empty-bucket": {
+    "stdout": "null\n"
+  }
+}

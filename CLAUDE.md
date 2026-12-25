@@ -21,11 +21,13 @@ SessionStart hook) or a human. Sibling of `brief` (repos radar) and `tally`
 - `src/probe/sites.ts` — HTTP status/latency/redirect, TLS days left, `contains` marker.
 - `src/probe/prom.ts` — Prometheus HTTP API (`query`) via `--prom` URL or `kubectl port-forward`.
 - `src/probe/hosts.ts` — ssh `df -P`, `uptime`, `docker ps --format json`.
+- `src/probe/artifacts.ts` — newest object per `artifacts[]` store (ssh `ls -lt`, `aws s3api`, local stat) → age / size findings; injectable lister.
+- `src/probe/domains.ts` — domain expiry per registrable domain in `sites[]` via `peep scan --only whois -j`, 24 h cache in `$PULSE_HOME/whois/`; injectable runner.
 - `src/types.ts` — the single `Finding` type: `{ id, scope, severity: 'crit'|'warn'|'ok', title, detail?, hint?, since?, group? }` + config types; `src/findings.ts` — `sortFindings`/`summarize` (severity ordering, counts).
 - `src/cron.ts` — schedule → smallest interval / short form; `src/util.ts` — `ago`, `fmtDur`, `pool`, `pkgVersion`.
 - `src/render.ts` — text (red first), `--brief`, `--json`, `--md`; `src/snap.ts` — `$PULSE_HOME/snaps/<name>.json` (default `~/.pulse`) + diff + first-seen `state.json`.
 - `src/init.ts` — `pulse init --claude`: SessionStart hook wiring; `src/cli.ts` / `src/index.ts` — hand-rolled args, exit code 1 when any `crit` (hook contract).
-- `test/fixtures/<case>/` — recorded `kubectl -o json` per kind + `meta.json` (`{now}` = fixture clock) + `config.json` (case config); `test/fixtures/sites.json` / `prom.json` — recorded site/TLS results and Prometheus responses keyed by query (unit tests; a case dir may carry its own `sites.json`/`prom.json`/`hosts.json` for CLI fixture runs). Each probe accepts an injected loader so fixtures drive it.
+- `test/fixtures/<case>/` — recorded `kubectl -o json` per kind + `meta.json` (`{now}` = fixture clock) + `config.json` (case config); `test/fixtures/sites.json` / `prom.json` / `artifacts.json` / `whois.json` — recorded site/TLS results and Prometheus responses keyed by query (unit tests; a case dir may carry its own `sites.json`/`prom.json`/`hosts.json`/`artifacts.json`/`whois.json` for CLI fixture runs). Each probe accepts an injected loader so fixtures drive it.
 
 ## Rules
 - Every finding must say what to do or where to look (`kubectl -n assistant logs job/…`), not just what is wrong.

@@ -10,7 +10,8 @@ Built as the third radar next to [`brief`](https://github.com/atre/brief)
 ## Status
 
 Phase 1 + 2 done: config, k8s probe (workloads/pods/cronjobs/nodes/PVCs),
-sites probe (HTTP + TLS), disks (Prometheus), hosts (ssh), snap/diff,
+sites probe (HTTP + TLS), disks (Prometheus), hosts (ssh), backup/artifact
+freshness, domain expiry, snap/diff,
 `init --claude`, render, CLI. Phase 3 (peep/brief/looksy integrations) is
 next — see `PLAN.md`.
 
@@ -26,6 +27,8 @@ next — see `PLAN.md`.
 | `site`   | `fetch` + `node:tls`                            | status/marker mismatch → crit; TLS < 3d → crit, < `tlsDaysMin` → warn |
 | `disk`   | Prometheus `node_filesystem_*_bytes`, `up`      | usedPct ≥ `critPct` → crit, ≥ `warnPct` → warn; node-exporter down → warn |
 | `host`   | `ssh … 'df -P; uptime; docker ps'`              | same disk thresholds; docker container not running/unhealthy → crit; `containers` listed in config: missing → crit, running → counted green (needs `docker` in `checks`); ssh unreachable → warn (optional) |
+| `artifact` | newest object of each `artifacts[]` store: `ssh <host> 'ls -lt --time-style=+%s <path>'` (GNU ls), `aws s3api list-objects-v2`, or local `stat` | older than `maxAgeH` → crit; smaller than `minBytes` (default 1, so 0 bytes) → crit; nothing found → crit; store unreachable → warn. `path` takes a glob (`/backups/pg/*.dump`) so a half-written temp file never counts as the newest |
+| `domain` | `peep scan <domain> --only whois -j` per registrable domain in `sites[]` (LAN sites skipped), cached 24 h in `$PULSE_HOME/whois/` | expires in < `domains.expiryDaysCrit` (7) → crit; < `expiryDaysWarn` (30) → warn; lookup failed → one `probe:whois` warn. No `peep` on PATH → skipped silently (`domains.enabled: true` turns that into a `probe:peep` warn, `false` turns the probe off) |
 
 ## Usage
 
@@ -85,7 +88,7 @@ pulse — k3s default 0/1 nodes · 1 workloads · 2 cronjobs · 1ms
 
 ```ts
 { id: string,               // stable across runs; snap/diff key on it
-  scope: 'k8s'|'cron'|'node'|'pvc'|'site'|'disk'|'host'|'probe'|'gate'|'visual'|'log',
+  scope: 'k8s'|'cron'|'node'|'pvc'|'site'|'disk'|'host'|'artifact'|'domain'|'probe'|'gate'|'visual'|'log',
   severity: 'crit'|'warn'|'ok',
   title: string,             // one line, what is wrong
   detail?: string,
@@ -93,7 +96,7 @@ pulse — k3s default 0/1 nodes · 1 workloads · 2 cronjobs · 1ms
   since?: number }           // first-seen epoch ms
 ```
 
-Id conventions (`<prefix>:<key>`): pulse emits `k8s:<ns>/<name>`, `cron:<ns>/<name>`, `node:<name>`, `pvc:<ns>/<name>`, `site:<url>[:tls|:opsec]`, `disk:<host>:<mount>`, `host:<name>`, `probe:<name>`. Reserved prefixes for other fleet tools, each with its own `scope`: `gate:<key>` (snuff, `scope: 'gate'`), `visual:<key>` (looksy, `scope: 'visual'`), `log:<key>` (squirt diff, `scope: 'log'`), `tok:<key>` (tally, `scope: 'tok'` — token sinks; `crit` unused by design, nothing in telemetry is an outage), `repo:<name>` (brief, `scope: 'repo'` — attention rows; `crit` only when another tool already reported red). Peep's `sec:`/`seo:`/`email:` checks nest under the `site` finding they're about instead (`site:<url>:opsec`, matching pulse's own `site:<url>:tls`) — they're properties of a site, not a new kind of thing. `domain:`/`artifact:` (pulse Phase 3.5) get their own scopes too once built. Extra render-only keys (`group`, `status`, `latencyMs`) never leave `--json`: `pulse --json | jq '.findings[0] | keys'` → `["hint","id","scope","severity","title"]` (+`detail`/`since` when set).
+Id conventions (`<prefix>:<key>`): pulse emits `k8s:<ns>/<name>`, `cron:<ns>/<name>`, `node:<name>`, `pvc:<ns>/<name>`, `site:<url>[:tls|:opsec]`, `disk:<host>:<mount>`, `host:<name>`, `artifact:<name>`, `domain:<registrable domain>`, `probe:<name>`. Reserved prefixes for other fleet tools, each with its own `scope`: `gate:<key>` (snuff, `scope: 'gate'`), `visual:<key>` (looksy, `scope: 'visual'`), `log:<key>` (squirt diff, `scope: 'log'`), `tok:<key>` (tally, `scope: 'tok'` — token sinks; `crit` unused by design, nothing in telemetry is an outage), `repo:<name>` (brief, `scope: 'repo'` — attention rows; `crit` only when another tool already reported red). Peep's `sec:`/`seo:`/`email:` checks nest under the `site` finding they're about instead (`site:<url>:opsec`, matching pulse's own `site:<url>:tls`) — they're properties of a site, not a new kind of thing. Extra render-only keys (`group`, `status`, `latencyMs`) never leave `--json`: `pulse --json | jq '.findings[0] | keys'` → `["hint","id","scope","severity","title"]` (+`detail`/`since` when set).
 
 ## Wiring
 

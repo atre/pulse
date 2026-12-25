@@ -11,6 +11,8 @@ export type Scope =
   | 'site'
   | 'disk'
   | 'host'
+  | 'artifact'
+  | 'domain'
   | 'probe'
   // reserved for other fleet tools writing into the same Finding shape (see README "Finding schema")
   | 'gate'
@@ -109,6 +111,32 @@ export interface HostConfig {
   containers?: string[];
 }
 
+export type ArtifactKind = 'ssh' | 's3' | 'local';
+
+/** One backup / build artifact store whose newest object must be fresh and non-trivial. */
+export interface ArtifactConfig {
+  name: string;
+  kind: ArtifactKind;
+  /** ssh target (`user@host` or an ssh alias) — kind `ssh`. */
+  host?: string;
+  /** Directory, file or glob (`/backups/*.dump`) — kinds `ssh` and `local`. */
+  path?: string;
+  /** kind `s3`. */
+  bucket?: string;
+  prefix?: string;
+  /** Newest object older than this → crit. */
+  maxAgeH: number;
+  /** Newest object smaller than this → crit (default 1: a 0-byte artifact is never fine). */
+  minBytes: number;
+}
+
+export interface DomainsConfig {
+  /** undefined = auto: run when `peep` is on PATH, stay silent when it is not. */
+  enabled?: boolean;
+  expiryDaysWarn: number;
+  expiryDaysCrit: number;
+}
+
 export interface Budgets {
   siteTimeoutMs: number;
   kubectlTimeoutS: number;
@@ -125,5 +153,7 @@ export interface Config {
   sites: SiteConfig[];
   prometheus?: PromConfig;
   hosts: HostConfig[];
+  artifacts: ArtifactConfig[];
+  domains: DomainsConfig;
   budgets: Budgets;
 }

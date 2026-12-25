@@ -10,11 +10,13 @@ export interface RenderMeta {
   triedPath?: string;
   ctx?: string;
   /** Which sections were configured — absent sections are omitted from the header. */
-  sections: { k8s: boolean; sites: boolean; disks: boolean; hosts: boolean };
+  sections: { k8s: boolean; sites: boolean; disks: boolean; hosts: boolean; artifacts?: boolean; domains?: boolean };
   stats?: K8sStats;
   siteCount?: number;
   diskCount?: number;
   hostCount?: number;
+  artifactCount?: number;
+  domainCount?: number;
   filter?: { severity: Severity; shown: number; total: number };
 }
 
@@ -80,6 +82,8 @@ function header(meta: RenderMeta): string {
   if (meta.sections.sites) parts.push(`${meta.siteCount ?? 0} sites`);
   if (meta.sections.disks) parts.push(`${meta.diskCount ?? 0} disks`);
   if (meta.sections.hosts) parts.push(`${meta.hostCount ?? 0} hosts`);
+  if (meta.sections.artifacts) parts.push(`${meta.artifactCount ?? 0} artifacts`);
+  if (meta.sections.domains) parts.push(`${meta.domainCount ?? 0} domains`);
   if (meta.filter) parts.push(`${meta.filter.shown}/${meta.filter.total} shown (≥ ${meta.filter.severity})`);
   parts.push(`${meta.elapsedMs}ms`);
   return `${parts[0]} ${parts.slice(1).join(' · ')}`;
@@ -104,13 +108,15 @@ function line(f: Finding, w: number, full: boolean, now: number): string {
 const K8S_FAMILY_SCOPES = new Set(['k8s', 'cron', 'node', 'pvc', 'tls']);
 
 export function renderBriefGreen(ok: Finding[], elapsedMs: number): string {
-  const counts: Record<'k8s' | 'sites' | 'disks' | 'hosts', number> = {
+  const counts: Record<'k8s' | 'sites' | 'disks' | 'hosts' | 'artifacts' | 'domains', number> = {
     k8s: ok.filter((f) => K8S_FAMILY_SCOPES.has(f.scope)).length,
     sites: ok.filter((f) => f.scope === 'site').length,
     disks: ok.filter((f) => f.scope === 'disk').length,
     hosts: ok.filter((f) => f.scope === 'host').length,
+    artifacts: ok.filter((f) => f.scope === 'artifact').length,
+    domains: ok.filter((f) => f.scope === 'domain').length,
   };
-  const parts = (['k8s', 'sites', 'disks', 'hosts'] as const)
+  const parts = (['k8s', 'sites', 'disks', 'hosts', 'artifacts', 'domains'] as const)
     .filter((k) => counts[k] > 0)
     .map((k) => `${counts[k]} ${k}`);
   const sec = `${(elapsedMs / 1000).toFixed(1)}s`;
@@ -146,6 +152,8 @@ export function foldGreen(ok: Finding[]): string {
   count('pvc', 'PVCs bound');
   count('disk', 'disks ok');
   count('host', 'host checks ok');
+  count('artifact', 'artifacts fresh');
+  count('domain', 'domains registered');
   return parts.join(' · ');
 }
 

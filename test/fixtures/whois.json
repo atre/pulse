@@ -1,0 +1,82 @@
+{
+  "$comment": "peep scan <domain> --only whois -j, trimmed (no `raw` blob), keyed by domain. Clock: 2026-08-16T15:55:21Z",
+  "example.com": {
+    "domain": "example.com",
+    "url": "https://example.com",
+    "timestamp": "2026-08-16T15:55:21.000Z",
+    "duration": 600,
+    "whois": {
+      "registrar": "Example Registrar Inc.",
+      "createdDate": "2020-01-01T00:00:00Z",
+      "expiryDate": "2026-08-21T18:00:00Z",
+      "nameservers": [
+        "ns1.example.net",
+        "ns2.example.net"
+      ],
+      "dnssec": "unsigned",
+      "expiresIn": 5
+    },
+    "errors": [],
+    "findings": []
+  },
+  "example.org": {
+    "domain": "example.org",
+    "url": "https://example.org",
+    "timestamp": "2026-08-16T15:55:21.000Z",
+    "duration": 600,
+    "whois": {
+      "registrar": "Example Registrar Inc.",
+      "createdDate": "2020-01-01T00:00:00Z",
+      "expiryDate": "2026-09-06T18:00:00Z",
+      "nameservers": [
+        "ns1.example.net",
+        "ns2.example.net"
+      ],
+      "dnssec": "unsigned",
+      "expiresIn": 21
+    },
+    "errors": [],
+    "findings": []
+  },
+  "example.net": {
+    "domain": "example.net",
+    "url": "https://example.net",
+    "timestamp": "2026-08-16T15:55:21.000Z",
+    "duration": 600,
+    "whois": {
+      "registrar": "Example Registrar Inc.",
+      "createdDate": "2020-01-01T00:00:00Z",
+      "expiryDate": "2027-09-20T18:00:00Z",
+      "nameservers": [
+        "ns1.example.net",
+        "ns2.example.net"
+      ],
+      "dnssec": "unsigned",
+      "expiresIn": 400
+    },
+    "errors": [],
+    "findings": []
+  },
+  "example.dev": {
+    "domain": "example.dev",
+    "url": "https://example.dev",
+    "timestamp": "2026-08-16T15:55:21.000Z",
+    "duration": 600,
+    "whois": null,
+    "errors": [
+      {
+        "scanner": "whois",
+        "error": "unavailable: RDAP query failed: 403"
+      }
+    ],
+    "findings": [
+      {
+        "id": "scan:example.dev/whois",
+        "scope": "site",
+        "severity": "crit",
+        "title": "whois scanner failed: unavailable: RDAP query failed: 403",
+        "hint": "peep scan example.dev --only whois"
+      }
+    ]
+  }
+}

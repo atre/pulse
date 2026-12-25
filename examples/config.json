@@ -37,5 +37,11 @@
   "hosts": [
     { "name": "prod-host", "ssh": "root@203.0.113.10", "checks": ["df", "docker", "uptime"], "containers": ["storefront", "cloudflared"] }
   ],
+  "artifacts": [
+    { "name": "pg-backup", "kind": "ssh", "host": "backup@203.0.113.20", "path": "/backups/pg/*.dump", "maxAgeH": 26, "minBytes": 1000 },
+    { "name": "offsite", "kind": "s3", "bucket": "example-backups", "prefix": "pg/", "maxAgeH": 26 },
+    { "name": "local-export", "kind": "local", "path": "/var/exports/*.tar.gz", "maxAgeH": 170 }
+  ],
+  "domains": { "$comment": "expiry of every registrable domain in sites[], via `peep`; cached 24 h under $PULSE_HOME/whois", "expiryDaysWarn": 30, "expiryDaysCrit": 7 },
   "budgets": { "siteTimeoutMs": 8000, "kubectlTimeoutS": 8, "sshTimeoutS": 8, "concurrency": 8 }
 }

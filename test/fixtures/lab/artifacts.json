@@ -1,0 +1,5 @@
+{
+  "pg-backup": {
+    "stdout": "-rw-r--r-- 1 root root  17731857 1786848921 /backups/pg/appdb-20260816-0247.dump\n-rw-r--r-- 1 root root  17698112 1786762521 /backups/pg/appdb-20260815-0247.dump\n"
+  }
+}

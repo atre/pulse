@@ -17,11 +17,13 @@ const SCOPE_ORDER: Record<Scope, number> = {
   site: 6,
   disk: 7,
   host: 8,
-  gate: 9,
-  visual: 10,
-  log: 11,
-  tok: 12,
-  repo: 13,
+  artifact: 9,
+  domain: 10,
+  gate: 11,
+  visual: 12,
+  log: 13,
+  tok: 14,
+  repo: 15,
 };
 
 /** crit → warn → ok, then by scope, then id. Stable input untouched. */

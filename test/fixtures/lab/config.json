@@ -9,5 +9,7 @@
         "crawler/*": { "suspendedOk": true }
       }
     }
-  }
+  },
+  "sites": [{ "url": "https://storefront.example.net/" }],
+  "artifacts": [{ "name": "pg-backup", "kind": "ssh", "host": "backup-host", "path": "/backups/pg/*.dump", "maxAgeH": 26, "minBytes": 1000 }]
 }

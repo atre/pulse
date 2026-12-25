@@ -1,0 +1,21 @@
+{
+  "example.net": {
+    "domain": "example.net",
+    "url": "https://example.net",
+    "timestamp": "2026-08-16T15:55:21.000Z",
+    "duration": 600,
+    "whois": {
+      "registrar": "Example Registrar Inc.",
+      "createdDate": "2020-01-01T00:00:00Z",
+      "expiryDate": "2027-09-20T18:00:00Z",
+      "nameservers": [
+        "ns1.example.net",
+        "ns2.example.net"
+      ],
+      "dnssec": "unsigned",
+      "expiresIn": 400
+    },
+    "errors": [],
+    "findings": []
+  }
+}
