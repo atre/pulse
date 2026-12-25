@@ -147,6 +147,9 @@ export async function main(argv: string[]): Promise<number> {
   // real state — and only write `last` when PULSE_HOME points somewhere explicit: a fixture last.json
   // in the real ~/.pulse made brief show a false `runtime ✗` (2026-08-17).
   if (!args.fixtures) findings = applySince(findings, meta.ts);
+  // `diff` reads its baseline BEFORE this run overwrites `last`: read after the write, the default
+  // `pulse diff` compared the run with itself and always printed "0 new" (found 2026-12-25).
+  const baseline = args.subcommand === 'diff' ? readSnap(args.subArg ?? 'last') : undefined;
   if (!args.fixtures || process.env.PULSE_HOME) writeSnap('last', findings, meta.ts);
 
   if (args.subcommand === 'snap') {
@@ -159,7 +162,7 @@ export async function main(argv: string[]): Promise<number> {
 
   if (args.subcommand === 'diff') {
     const name = args.subArg ?? 'last';
-    const snap = readSnap(name);
+    const snap = baseline;
     if (!snap) {
       console.error(`pulse: no snap "${name}" — run "pulse snap${name === 'last' ? '' : ` ${name}`}" first`);
       return 2;

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { registrableDomain } from './probe/domains.js';
 import type { Config } from './types.js';
 
 export interface Vocab {
@@ -81,9 +82,14 @@ export function configNames(c: Config): string[] {
   const push = (n?: string | null): void => {
     if (n) names.push(n);
   };
+  const domainsOn = c.domains?.enabled !== false;
   for (const s of c.sites ?? []) {
     try {
-      push(new URL(s.url).hostname);
+      const host = new URL(s.url).hostname;
+      push(host);
+      // the domain probe emits `domain:<registrable>` for non-LAN sites: a vocab that only knows the
+      // full hostname would let that id through unredacted and unwarned
+      if (domainsOn && !s.lan) push(registrableDomain(host));
     } catch {
       push(s.url);
     }

@@ -122,7 +122,7 @@ test('unknownNames: every config-derived name must be in names/domains/addrs key
     hosts: [{ name: 'box1', ssh: 'box1' }],
     budgets: {},
   } as unknown as Config;
-  assert.deepEqual(unknownNames(cfg, v).sort(), ['api.other.example', 'box1', 'trader']);
+  assert.deepEqual(unknownNames(cfg, v).sort(), ['api.other.example', 'box1', 'other.example', 'trader']);
 });
 
 test('--redact --json over the broken fixture: no vocab term survives, keys intact, one probe:redact warn when a name is uncovered', async () => {

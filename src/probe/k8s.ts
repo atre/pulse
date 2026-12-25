@@ -81,7 +81,9 @@ export async function probeK8s(loader: KubectlLoader, cfg: K8sConfig, now: numbe
             scope: 'k8s',
             severity: 'warn',
             title: 'scaled to 0',
-            hint: `add "${key}" to config k8s.scaledToZeroOk if intended · else kubectl -n ${ns} scale ${short}/${name} --replicas=1`,
+            hint: `add "${key}" to config k8s.scaledToZeroOk if intended · else ${
+              kind === 'daemonsets' ? `kubectl -n ${ns} describe ds/${name}` : `kubectl -n ${ns} scale ${short}/${name} --replicas=1`
+            }`,
           });
         }
       } else if (ready < desired) {

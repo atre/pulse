@@ -27,7 +27,7 @@ next — see `PLAN.md`.
 | `site`   | `fetch` + `node:tls`                            | status/marker mismatch → crit; TLS < 3d → crit, < `tlsDaysMin` → warn |
 | `disk`   | Prometheus `node_filesystem_*_bytes`, `up`      | usedPct ≥ `critPct` → crit, ≥ `warnPct` → warn; node-exporter down → warn |
 | `host`   | `ssh … 'df -P; uptime; docker ps'`              | same disk thresholds; docker container not running/unhealthy → crit; `containers` listed in config: missing → crit, running → counted green (needs `docker` in `checks`); ssh unreachable → warn (optional) |
-| `artifact` | newest object of each `artifacts[]` store: `ssh <host> 'ls -lt --time-style=+%s <path>'` (GNU ls), `aws s3api list-objects-v2`, or local `stat` | older than `maxAgeH` → crit; smaller than `minBytes` (default 1, so 0 bytes) → crit; nothing found → crit; store unreachable → warn. `path` takes a glob (`/backups/pg/*.dump`) so a half-written temp file never counts as the newest |
+| `artifact` | newest object of each `artifacts[]` store: `ssh <host> 'ls -lt --time-style=+%s <path>'` (GNU ls), `aws s3api list-objects-v2`, or local `stat` | older than `maxAgeH` → crit; smaller than `minBytes` (default 1, so 0 bytes) → crit; nothing found → crit; store unreachable → warn. `path` takes a glob (`/backups/pg/*.dump`) so a half-written temp file never counts as the newest. One entry judges only its newest match, so several streams in one directory (one dump per database) need one entry each (`/backups/pg/shop-*.dump`) |
 | `domain` | `peep scan <domain> --only whois -j` per registrable domain in `sites[]` (LAN sites skipped), cached 24 h in `$PULSE_HOME/whois/` | expires in < `domains.expiryDaysCrit` (7) → crit; < `expiryDaysWarn` (30) → warn; lookup failed → one `probe:whois` warn. No `peep` on PATH → skipped silently (`domains.enabled: true` turns that into a `probe:peep` warn, `false` turns the probe off) |
 
 ## Usage
@@ -47,7 +47,7 @@ pulse --severity crit       # only findings at or above crit|warn|ok
 pulse --redact              # rewrite output through ~/.config/fleet/redact.json (fails closed)
 pulse --redact-config <path> # vocab path (also PULSE_REDACT)
 pulse snap [name]           # save current findings as ~/.pulse/snaps/<name>.json (default "last")
-pulse diff [name]           # live run vs. a saved snap: new / resolved / changed
+pulse diff [name]           # live run vs. a saved snap: new / resolved / changed (default "last" = the previous run of any kind; name a snap for a deploy baseline)
 pulse init --claude [--global] [--print]   # wire the SessionStart hook (pulse --brief)
 ```
 
